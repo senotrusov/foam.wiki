@@ -1,0 +1,255 @@
+h1. Создание класса модели
+
+Всё взаимодействие с Rails идёт через модели.
+
+Когда контроллеру нужны данные, он создаёт объект-модель, подписывается на обновления и выполняет load и save.
+
+Объект-модель подгружает только свои переменные. Однако среди них может иметь место коллекция объектов - скажем, выборка. Каждый из этих объектов является самостоятельной моделью и может быть сохранён, может подгружать в себя данные. При этом если вызвать save у объекта-хранителя этой коллекции, то на сервер уйдёт вся коллекция в один запрос.
+
+# Модель имеет ajax accessor для данных (load, save)
+# Сервер может помимо интересующих нас данных вернуть справочник. Модель автоматически определяет наличие справочника и сохраняет/обновляет foam.directory
+
+h2. Конфигурация модели
+
+Каждый объект имеет конфигурацию, в переменной conf.
+
+<pre>
+name:               -- строка, имя модели
+method_prefix:      -- строка/false, если не строка и не false, то по умолчанию -
+                       имя модели как прификс к методам ruby-контроллера
+mixin:              -- массив строк имён классов, которыми надо расширить класс
+                       к массиву автоматически добавляется 'ajax' и 'generic'
+controller:         -- строка, Rails контроллер.
+                       Можно не указывать, тогда используется загрузивший
+                       текущую страницу
+cache:              -- true/false, использовать кэш
+                       по умолчанию - true
+map:                -- true/false, отображать данные на объект
+                       по умолчанию - true
+changed:            -- true/false, флаг - изменились ли данные?
+dont_serialize:     -- объект переменные true/false, переменные класса,
+                       которые не надо передавать на сервер.
+                       по умолчанию туда входит conf
+subscribers:        -- массив, подписчики, заполняется только методами
+</pre>
+
+Конфигурацию можно задать как при создании класса:
+
+<pre>
+foam.model.create ({
+  conf: {
+    name: 'keyword',
+    controller: 'keyword',
+    method_prefix: 'direct_children',
+    mixin: ['nested_sets']
+  },
+
+  loaded: function (){ log('keyword loaded') }
+})
+</pre>
+
+так и при его инстанцировании:
+
+<pre>
+new foam.model.dummy ({conf: {name: name}})
+</pre>
+
+h2. Корректная инициализация
+
+Очень важно при инстанцировании класса обязательно выполнить generic model initialize. Если в классе не определён свой initialize, то generic model initialize выполнится автоматически. Если определён свой initialize, то generic model initialize необходимо вызвать явно:
+
+<pre>
+  initialize: function (def){
+    this.call_model ('generic', 'initialize', def)
+    // do something
+  }
+</pre>
+
+h2. Методы класса
+
+h3. Инициализация
+
+*call_model* (string *model*, string *method*, object *def*)
+
+bq. Позволяет обратиться к методу другого класса, так как если бы это был метод класса текущего. То есть исполняется в контексте текущего класса.
+
+*initialize* (object *def*)
+
+bq. Конструктор объекта
+
+h3. Загрузка и сохранение данных
+
+*load* ([object *req*,] [string/integer *argv*, *argv*, *argv* ...])
+
+*reload* ([object *req*,] [string/integer *argv*, *argv*, *argv* ...])
+
+*save* ([object *req*] [string/integer *argv*, *argv*, *argv* ...])
+
+bq. save () передаёт на сервер сериализованный объект this - все свойства, и все вложенные объекты, за исключением указанного в dont_serialize.
+
+bq. После успешного сохранения, this.conf.changed = false
+
+bq. С помошью первого аргумента во всех трёх функциях можно переопределить параметры запроса - controller, method_prefix и method.
+
+bq. <pre>
+this.load({controller: 'foobar', method: 'get'}, 777)
+</pre>
+
+*map* (object *data*, object *context*)
+
+bq. Размещает полученные данные в объекте-модели. Функцию можно переопределить. Стандартная функция делает это посредством Object.extend(this, data). 
+
+h3. helpers
+
+*find_by_id* (object *obj*, integer *id*)
+
+bq. Ищет в коллекции объектов "obj" объект с идентификатором равным "id". Возвращает найденный объект.
+
+*find_index_by_id* (object *obj*, integer *id*)
+
+bq. Ищет в коллекции объектов "obj" объект с идентификатором равным "id". Возвращает его индекс в коллекции.
+
+h2. Обработка событий
+
+В объекте-модели могут быть определены функции:
+
+*before_load* (object *context*)
+
+*before_save* (object *context*)
+
+*loaded* (object *context*)
+
+*saved* (object *context*)
+
+В контексте сохраняются аргументы переданные функциям load/reload/save:
+
+<pre>
+this.load({controller: 'foobar', method: 'get'}, 777)
+
+this.before_load = function(context){
+  context instanceof Array
+
+  context.controller -- 'foobar'
+  context.method     -- 'get'
+  context[ 0 ]       -- 777
+}
+</pre>
+
+h1. Использование модели
+
+h2. Подписка на события
+
+Внешние объекты, к примеру - контроллеры, могут подписываться на события моделей.
+
+*subscribe* (object *obj*, [string *loaded*,] [string *saved*,] [string *before_load*,] [string *before_save*])
+
+bq. Первый параметр - объект, который будет получать события. Остальные 4 - методы которые необходимо вызывать. По умолчанию вызываются методы loaded/save/before_load/before_save
+
+bq. Функции-получатели получают параметры, описаные выше - при обработке событий в объекте-модели.
+
+h1. Передача данных
+
+h2. foam.ajax - обвёртка для prototype Ajax.Request
+
+# Чтобы использовать foam.ajax надо сделать mixin его в объект, которому нужна ajax-функциональность
+# Кэширует запросы
+# Сериализует данные из JS-объекта в Rails params.
+# Позволяет применять удобную адресацию для серверных контроллеров rails
+# Выполняет в качестве callback метод объекта "on_"+method
+
+h3. Параметры ajax-запроса
+
+<pre>
+controller:    -- строка, Rails контроллер.
+                  Можно не указывать, тогда используется загрузивший
+                  текущую страницу
+method_prefix: -- строка, префикс перед методом
+method:        -- строка, метод, который вызывается у контроллера
+argv:          -- массив, параметры передаваемые в URL Rails контроллеру
+context:       -- любые данные, контекст - передаётся обработчикам событий
+                  если явно не указан, то context присваивается значение argv
+data:          -- JS-объект, который передаётся в Rails контроллер (в params)
+cache:         -- true/false, кэшировать или нет
+reload:        -- true/false, выполнить запрос, обновив данные в кэше
+</pre>
+
+h3. Как собирается URL
+
+application_path / controller / method_prefix method / argv / argv / argv ...
+
+h3. Передача объектов от клиенту к серверу
+
+Данные в параметре "data" сериализуются в тот вид, в котором обычно уходят данные из формы. Те самые, что в rails controller доступны с помошью params. Ну, вы поняли.
+
+h2. Ruby \SendJavascript class
+
+h3. Передача объектов от сервера к клиенту
+
+A ruby controller which is handle ajax request must use \ApplicationController send_object to return response data.
+
+<pre>
+  def records_load
+    send_object obj = {:items => Record.find(:all)}
+  end
+</pre>
+
+Возвращаемое значение будет, в принципе, похоже на JSON, однако
+* объекты создаются с помошью foam.model.instance
+* данные в объект размещаются используя метод map()
+* в случае повторной передача объекта используется foam.factory
+
+Чтобы передавать JSON, какими его все привыкли видеть, необходимо выполнить:
+
+<pre>
+SendJavascript.use_factory false
+SendJavascript.use_model_for_all false
+</pre>
+
+Чтобы передавать только некоторые объект используя foam.model, необходимо выполнить:
+
+<pre>
+SendJavascript.use_model_for_all false
+SendJavascript.use_model SomeClass
+SendJavascript.use_model SomeAnotherClass
+</pre>
+
+h3. foam.model.instance
+
+*foam.model.instance* (string *name*, [object *def*])
+
+Создаёт и возвращает:
+
+<pre>
+new foam.model[name] (def)
+</pre>
+
+Если класс "name" не определён - создаёт и возвращает:
+
+<pre>
+def.conf.name = name
+new foam.model.dummy (def)
+</pre>
+
+h3. foam.factory
+
+# Позволяет передавать ссылки на объект, а не копии объекта.
+# Позволяет корректно передавать цикличные ссылки
+# Позволяет минимизировать трафик при передаче одного большого объекта несколько раз
+# Объекты в хранилище обновляются, если переданы новые версии. При этом не объект заменяется на новый, а обновляются его данные с помошью Object.extend. Все кто ранее использовал этот объект обращаются уже к его обновлённой версии.
+
+В настоящий момент подписка на обновления не реализована.
+
+Объекты хранятся в структуре:
+
+<pre>
+foam.factory[class_name][id]
+</pre>
+
+h3. Минимизация трафика
+
+Сокращения
+
+<pre>
+ff = foam.factory
+fmi = foam.model.instance
+</pre>
