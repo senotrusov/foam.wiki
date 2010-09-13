@@ -1,0 +1,10 @@
+model_object is the only way Foam can communicate with Rails.
+
+Each model_object knows his Rails controller to save to and to load from.
+
+| Fixnum  | Number  |
+| Float   | Number  |
+| String  | String  |
+| Time    | ?       |
+| Date    | Date    |
+| Boolean | Boolean |
