@@ -1,0 +1,71 @@
+h2. model_object may behave as:
+
+ # Primitive data type container (Fixnum, Float, String, Time, Date, Boolean)
+ # Object (set of methods and attributes)
+ # Array
+
+h2. Complexity of container and setter have a good reason:
+
+ # Able to give attribute to some function (controller) which do some operations on it.
+ # Recive notification at each change in this attribute
+ # Ability to have one object as attribute in many object, wich all recive notification on change.
+
+h2. Using this complexity is simple.
+
+Ok, let's create model_object STAS which have a DELL laptop.
+
+<pre>
+STAS = new model_object
+STAS.set ('laptop', 'DELL')
+
+The result is:
+
+STAS.laptop is instance of model_object
+STAS.laptop.value is 'DELL'
+</pre>
+
+Then STAS gave his laptop to POLINA to watch a movie.
+
+<pre>
+POLINA = new model_object
+POLINA.set ('laptop', STAS.laptop)
+
+Result:
+
+POLINA.laptop is the same object as STAS.laptop:
+
+POLINA.laptop.value is 'DELL'
+STAS.laptop.value is 'DELL'
+</pre>
+
+And then, POLINA spill some coffee at laptop, so STAS and POLINA have't laptop at all.
+
+<pre>
+function trash_can (item){
+  item.set('none')
+}
+
+trash_can (POLINA.laptop)
+or
+POLINA.laptop.set('none')
+or (!)
+POLINA.laptop.set(new data('none'))
+
+Result:
+
+POLINA.laptop.value is 'none'
+STAS.laptop.value is 'none'
+</pre>
+
+After that disaster, STAS buy IBM laptop.
+
+<pre>
+STAS.set ('laptop', 'IBM')
+
+Result:
+
+POLINA.laptop.value is 'none'
+STAS.laptop.value is 'IBM'
+</pre>
+
+Every time when laptop attribute is changed, POLINA and STAS recive notification about that. Even if attribute was changed in trash_can function, which knows no information about item owner.
